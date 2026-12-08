@@ -1553,8 +1553,8 @@ function printSelected() {
     'th{background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     'tr{page-break-inside:avoid}' +
     '.no-print{float:right;padding:8px 16px;font:inherit;font-size:15px;cursor:pointer}' +
-    '@media print{.no-print{display:none}body{margin:0}}' +
-    '@page{size:A4 landscape;margin:10mm}';
+    '@media print{.no-print{display:none}body{margin:10mm}}' +
+    '@page{size:A4 landscape;margin:0}';
   const w = window.open('', '_blank');
   if (!w) return toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณากด "อนุญาตป๊อปอัป" แล้วลองอีกครั้ง', true);
   w.document.open();
