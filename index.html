@@ -223,7 +223,6 @@
   body.is-approver .approver-only{display:inline-block!important}
   body.is-approver .tile.approver-only{display:flex!important}
   .sys-only{display:none!important}
-  body.is-admin .sys-only{display:block!important}
   body.is-head .user-only{display:none!important}
   /* รออนุมัติก่อนกรอกงาน */
   .gate{max-width:560px;margin:24px auto;text-align:center;padding:34px 28px}
@@ -1008,7 +1007,7 @@ $('fgForm').addEventListener('submit', async ev => {
     } else if (S.fg === 'check') {
       const r = await run('authCheckReset', id, code);
       if (r.state === 'approved') fgMode('setpw', '<b>✓ ผู้ดูแลอนุมัติแล้ว</b><br>' + esc(r.name) + ' ตั้งรหัสผ่านใหม่ได้เลย');
-      else if (r.state === 'pending') fgMode('check', 'ยังรอผู้ดูแลอนุมัติ ลองตรวจสอบอีกครั้งภายหลัง', 'wait');
+      else if (r.state === 'pending') fgMode('check', 'ยังรออนุมัติ ลองตรวจสอบอีกครั้งภายหลัง', 'wait');
       else { local.set(RESET_KEY, null); $('fgCode').value = ''; fgMode('request', 'คำขอหมดอายุแล้ว กรุณาส่งคำขอใหม่', 'wait'); }
     } else {
       const r = await run('authCompleteReset', id, code, $('fgPw').value);
