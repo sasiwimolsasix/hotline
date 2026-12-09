@@ -218,6 +218,27 @@
   body:not(.authed) .nav,body:not(.authed) .me{display:none}
   .admin-only{display:none!important}
   body.is-admin .admin-only{display:inline-block!important}
+  body.is-admin .tile.admin-only{display:flex!important}
+  .approver-only{display:none!important}
+  body.is-approver .approver-only{display:inline-block!important}
+  body.is-approver .tile.approver-only{display:flex!important}
+  .sys-only{display:none!important}
+  body.is-admin .sys-only{display:block!important}
+  body.is-admin .user-only{display:none!important}
+  /* รออนุมัติก่อนกรอกงาน */
+  .gate{max-width:560px;margin:24px auto;text-align:center;padding:34px 28px}
+  .gate-ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--brand)}
+  .gate-ic svg{width:32px;height:32px}
+  .gate h3{justify-content:center;border:0!important;padding:0!important;margin:0 0 8px!important;font-size:22px}
+  .gate p{margin:0 auto 18px;color:var(--muted);max-width:42ch;line-height:1.6}
+  .gate .btn-submit{max-width:340px;margin:0 auto}
+  .gate .link{align-self:center;margin:14px auto 0;display:block}
+  .gate.wait .gate-ic{background:#FFF8E1;color:#8A6100}
+  .gate.wait .gate-ic svg{animation:sp 2.4s linear infinite}
+  .gate.no .gate-ic{background:var(--err-bg);color:var(--err)}
+  .gate small{display:block;color:var(--muted);margin-top:-8px;margin-bottom:16px}
+  .ent-item{border-color:var(--accent)}
+  .ent-pop .who-big{font-family:var(--font-head);font-size:22px;font-weight:700;color:var(--brand);margin:4px 0 2px}
   .scope{margin:-12px 0 18px;color:var(--muted);font-size:14px}
 
   /* ---- จัดการผู้ใช้ ---- */
@@ -353,9 +374,9 @@
     <span class="brand-name">ระบบบันทึกงานฮอทไลน์</span>
   </button>
   <nav class="nav">
-    <button data-nav="form" onclick="go('form')">บันทึกงาน</button>
+    <button data-nav="form" class="user-only" onclick="go('form')">บันทึกงาน</button>
     <button data-nav="dash" onclick="go('dash')">สรุปผล</button>
-    <button data-nav="admin" class="admin-only" onclick="go('admin')">จัดการผู้ใช้<span class="badge" id="reqBadge" hidden></span></button>
+    <button data-nav="admin" class="approver-only" onclick="go('admin')"><span id="navAdminT">อนุมัติ</span><span class="badge" id="reqBadge" hidden></span></button>
   </nav>
   <div class="me">
     <button class="me-btn" id="meBtn" aria-haspopup="true" aria-expanded="false"><span id="meName"></span><small id="meRole"></small></button>
@@ -451,7 +472,12 @@
       <h1 class="home-title">ระบบบันทึกงานฮอทไลน์</h1>
       <p class="home-sub">บันทึกงานบำรุงรักษาระบบจำหน่ายขณะมีกระแสไฟฟ้า แล้วดูสรุปผลของทุกหน่วยได้ในที่เดียว</p>
       <div class="home-actions">
-        <button class="tile tile-main" onclick="go('form')">
+        <button class="tile tile-main approver-only" onclick="go('admin')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+          <span class="tile-title">อนุมัติคำขอ<span class="badge" id="homeBadge" hidden></span></span>
+          <span class="tile-desc" id="homeApproveDesc">อนุมัติผู้ที่ขอกรอกงาน</span>
+        </button>
+        <button class="tile tile-main user-only" onclick="go('form')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           <span class="tile-title">บันทึกงาน</span>
           <span class="tile-desc">ลงงานที่ทำวันนี้ หรือย้อนหลังได้ไม่เกิน 3 วัน</span>
@@ -620,13 +646,24 @@
     </div>
   </section>
 
+  <!-- ================= รออนุมัติก่อนกรอกงาน ================= -->
+  <section id="v-wait" class="view">
+    <h2 class="page-title">บันทึกการปฏิบัติงาน</h2>
+    <div class="card gate" id="gate"></div>
+  </section>
+
   <!-- ================= จัดการผู้ใช้ (ผู้ดูแล) ================= -->
   <section id="v-admin" class="view">
     <div class="dash-head">
-      <h2 class="page-title">จัดการผู้ใช้</h2>
-      <button class="btn ghost" onclick="loadUsers()">⟳ รีเฟรชข้อมูล</button>
+      <h2 class="page-title" id="admTitle">อนุมัติคำขอ</h2>
+      <button class="btn ghost" onclick="if (isAdmin()) loadUsers(); pollEntries()">⟳ รีเฟรชข้อมูล</button>
     </div>
-    <p class="scope">เปลี่ยนสิทธิ์ ระงับบัญชี หรือรีเซ็ตรหัสผ่านให้ผู้ที่ลืม</p>
+    <p class="scope" id="entScope"></p>
+    <div class="card req-card">
+      <h3>คำขอกรอกงานวันนี้ <small id="entCount"></small></h3>
+      <div class="req-list" id="entList"></div>
+    </div>
+    <div class="sys-only">
     <div class="card req-card" id="reqCard" hidden>
       <h3>คำขอรีเซ็ตรหัสผ่าน <small id="reqCount"></small></h3>
       <div class="req-list" id="reqList"></div>
@@ -638,10 +675,11 @@
       </div>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>รหัสพนักงาน</th><th>ชื่อ - นามสกุล</th><th>สิทธิ์</th><th>สถานะ</th><th>สมัครเมื่อ</th><th>เข้าใช้ล่าสุด</th><th>รหัสผ่าน</th></tr></thead>
+          <thead><tr><th>รหัสพนักงาน</th><th>ชื่อ - นามสกุล</th><th>จังหวัด</th><th>สิทธิ์</th><th>สถานะ</th><th>สมัครเมื่อ</th><th>เข้าใช้ล่าสุด</th><th>รหัสผ่าน</th></tr></thead>
           <tbody id="uBody"></tbody>
         </table>
       </div>
+    </div>
     </div>
   </section>
 </main>
@@ -670,7 +708,7 @@
       <div class="ticket-dur" id="okDur"></div>
     </div>
     <div class="ticket-actions">
-      <button class="btn primary" onclick="closeModal('okModal')">บันทึกงานถัดไป</button>
+      <button class="btn primary" onclick="closeModal('okModal');go('form')">ขออนุมัติงานถัดไป</button>
       <button class="btn ghost" onclick="closeModal('okModal');go('dash')">ดูสรุปผล</button>
     </div>
   </div>
@@ -705,6 +743,19 @@
       <div class="auth-err" id="pwErr" role="alert"></div>
       <button class="btn-submit" type="submit" id="pwBtn">บันทึกรหัสผ่านใหม่</button>
     </form>
+  </div>
+</div>
+
+<!-- แจ้งเตือนผู้ดูแล: มีคนขอกรอกงาน -->
+<div class="modal" id="entModal">
+  <div class="modal-box narrow ent-pop">
+    <h3>มีผู้ขอกรอกข้อมูล</h3>
+    <div class="ask-body"><div class="who-big" id="entWho"></div><div id="entMeta" style="color:var(--muted)"></div><div id="entMore" style="margin-top:8px;font-size:14px"></div></div>
+    <div class="ask-actions">
+      <button class="btn ghost" id="entLater">ไว้ทีหลัง</button>
+      <button class="btn ghost" id="entNo" style="color:var(--err);border-color:var(--err)">ปฏิเสธ</button>
+      <button class="btn primary" id="entYes">อนุมัติ</button>
+    </div>
   </div>
 </div>
 
@@ -788,6 +839,9 @@ const ROLE_ADMIN = 'ผู้ดูแล';
 const S = { token: null, user: null, master: null, formReady: false, empOk: false,
             dash: { records: [], loaded: false }, charts: [], selected: new Set(), filtered: [], page: 1, users: [] };
 const isAdmin = () => !!S.user && S.user.role === ROLE_ADMIN;
+const ROLE_HEAD = 'หัวหน้า';
+const isHead = () => !!S.user && S.user.role === ROLE_HEAD;
+const isApprover = () => isAdmin() || isHead();
 
 // เก็บ token ไว้ในแท็บนี้ (ปิดแท็บแล้วต้องเข้าสู่ระบบใหม่) ถ้าเบราว์เซอร์ไม่ยอมให้เก็บ ก็จำไว้แค่ในหน้า
 const store = {
@@ -825,23 +879,37 @@ function startApp(res) {
   S.token = res.token; S.user = res.user; store.set(res.token);
   document.body.classList.add('authed');
   document.body.classList.toggle('is-admin', isAdmin());
+  document.body.classList.toggle('is-head', isHead());
+  document.body.classList.toggle('is-approver', isApprover());
+  $('navAdminT').textContent = isAdmin() ? 'อนุมัติ / ผู้ใช้' : 'อนุมัติ';
+  $('admTitle').textContent = isAdmin() ? 'อนุมัติและจัดการผู้ใช้' : 'อนุมัติคำขอกรอกงาน';
+  $('homeApproveDesc').textContent = isAdmin() ? 'อนุมัติผู้ที่ขอกรอกงาน และจัดการผู้ใช้' : 'อนุมัติคนในจังหวัดของคุณที่ขอกรอกงาน';
   $('meName').textContent = S.user.name;
   $('meRole').textContent = S.user.role + ' · ' + S.user.id;
   S.dash.loaded = false; S.selected.clear();
   ['liPw','rgPw','rgPw2'].forEach(id => $(id).value = '');
+  S.entryOk = false; S.entSeen = new Set(); S.entQueue = [];
   go('home');
   if (S.user.mustChange) openPw(true);
   refreshReqBadge();
+  if (isApprover()) startEntryPoll();
 }
-function setReqBadge(n) { $('reqBadge').hidden = !n; $('reqBadge').textContent = n || ''; }
+S.resetCount = 0; S.entryCount = 0;
+function setReqBadge(n) { S.resetCount = n || 0; updBadge(); }
+function updBadge() {
+  const n = S.resetCount + S.entryCount;
+  ['reqBadge', 'homeBadge'].forEach(id => { $(id).hidden = !n; $(id).textContent = n || ''; });
+  document.title = (S.entryCount ? '(' + S.entryCount + ') ' : '') + 'ระบบบันทึกงานฮอทไลน์';
+}
 async function refreshReqBadge() {
   if (!isAdmin()) return setReqBadge(0);
   try { S.users = await api('adminListUsers'); setReqBadge(S.users.filter(u => u.reqStatus === 'รออนุมัติ').length); } catch (e) {}
 }
 function endSession(msg) {
+  stopEntryPoll(); stopGatePoll(); S.entryOk = false; S.entryCount = 0; updBadge();
   S.token = null; S.user = null; store.set(null);
-  document.body.classList.remove('authed', 'is-admin');
-  ['okModal','drillModal','pwModal','askModal','reviewModal'].forEach(id => { $(id).dataset.locked = ''; closeModal(id); });
+  document.body.classList.remove('authed', 'is-admin', 'is-head', 'is-approver');
+  ['okModal','drillModal','pwModal','askModal','reviewModal','entModal'].forEach(id => { $(id).dataset.locked = ''; closeModal(id); });
   showAuth('login');
   if (msg) toast(msg, true);
 }
@@ -1055,13 +1123,17 @@ function ask(title, html, yesText, noText) {
 function go(view) {
   if (!S.user) view = 'auth';
   else if (view === 'auth') view = 'home';
-  if (view === 'admin' && !isAdmin()) view = 'home';
+  if (view === 'admin' && !isApprover()) view = 'home';
+  if (view === 'form' && isAdmin()) view = 'admin';            // ผู้ดูแลไม่มีหน้ากรอกงาน
+  if (view === 'form' && !S.entryOk && !isHead()) view = 'wait';   // ผู้ใช้ทั่วไปต้องได้รับอนุมัติก่อน (หัวหน้าไม่ต้อง)
+  if (view !== 'wait') stopGatePoll();
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + view));
-  document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
+  document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === (view === 'wait' ? 'form' : view)));
   window.scrollTo(0, 0);
   if (view === 'form') { if (!S.formReady) initForm(); else fillMe(); }
   if (view === 'dash' && !S.dash.loaded) loadDashboard();
-  if (view === 'admin') loadUsers();
+  if (view === 'admin') { if (isAdmin()) loadUsers(); pollEntries(); }
+  if (view === 'wait') checkGate();
 }
 function fillMe() { $('empId').value = S.user.id; $('empName').value = S.user.name; S.empOk = true; }
 
@@ -1267,7 +1339,13 @@ async function confirmSave() {
     openModal('okModal');
     resetFormKeepEmployee();
     S.dash.loaded = false;
+    S.entryOk = false;                                  // ใช้สิทธิ์ไปแล้ว งานถัดไปต้องขอใหม่
   } catch (e) {
+    if (/ENTRY_NOT_APPROVED/.test(errMsg(e))) {
+      closeModal('reviewModal'); S.entryOk = false;
+      toast('สิทธิ์กรอกงานหมดอายุ กรุณาขออนุมัติใหม่ (ข้อมูลที่กรอกไว้ยังอยู่)', true);
+      go('form'); return;
+    }
     toast('บันทึกไม่สำเร็จ: ' + errMsg(e), true);
   } finally { btn.disabled = false; btn.textContent = 'ยืนยันบันทึก'; }
 }
@@ -1601,6 +1679,7 @@ async function loadUsers() {
   try {
     busy(true, 'กำลังโหลดรายชื่อผู้ใช้…');
     S.users = await api('adminListUsers');
+    try { S.userProv = await api('adminUserProvinces'); } catch (e) { S.userProv = {}; }
     renderUsers();
   } catch (e) { toast('โหลดรายชื่อผู้ใช้ไม่สำเร็จ: ' + errMsg(e), true); }
   finally { busy(false); }
@@ -1609,7 +1688,7 @@ function renderUsers() {
   const q = $('uSearch').value.trim().toLowerCase();
   const list = S.users.filter(u => !q || (u.id + ' ' + u.name).toLowerCase().indexOf(q) >= 0);
   const opt = (vals, cur) => vals.map(v => '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
-  $('uInfo').textContent = 'ผู้ใช้ ' + S.users.length + ' คน, ผู้ดูแล ' + S.users.filter(u => u.role === ROLE_ADMIN).length + ' คน';
+  $('uInfo').textContent = 'ผู้ใช้ ' + S.users.length + ' คน, หัวหน้า ' + S.users.filter(u => u.role === ROLE_HEAD).length + ' คน, ผู้ดูแล ' + S.users.filter(u => u.role === ROLE_ADMIN).length + ' คน';
   const reqs = S.users.filter(u => u.reqStatus);
   const pending = reqs.filter(u => u.reqStatus === 'รออนุมัติ').length;
   setReqBadge(pending);
@@ -1626,7 +1705,8 @@ function renderUsers() {
     '<tr class="' + (u.status === 'ระงับ' ? 'off' : '') + (u.reqStatus === 'รออนุมัติ' ? ' req' : u.reqStatus ? ' req-ok' : '') + '">' +
     '<td class="nowrap"><b>' + esc(u.id) + '</b></td>' +
     '<td>' + esc(u.name) + (u.isMe ? '<span class="tag">คุณ</span>' : '') + (u.reqStatus ? '<span class="tag">' + (u.reqStatus === 'รออนุมัติ' ? 'ขอรีเซ็ตรหัสผ่าน' : 'อนุมัติรีเซ็ตแล้ว') + '</span>' : '') + (u.mustChange ? '<br><small>รอตั้งรหัสผ่านใหม่</small>' : '') + '</td>' +
-    '<td><select class="u-sel" data-id="' + esc(u.id) + '" data-f="role"' + (u.isMe ? ' disabled' : '') + '>' + opt(['ผู้ใช้ทั่วไป', 'ผู้ดูแล'], u.role) + '</select></td>' +
+    '<td>' + (((S.userProv || {})[u.id]) ? esc(S.userProv[u.id]) : '<small style="color:var(--muted)">ไม่ระบุ</small>') + '</td>' +
+    '<td><select class="u-sel" data-id="' + esc(u.id) + '" data-f="role"' + (u.isMe ? ' disabled' : '') + '>' + opt(['ผู้ใช้ทั่วไป', 'หัวหน้า', 'ผู้ดูแล'], u.role) + '</select></td>' +
     '<td><select class="u-sel" data-id="' + esc(u.id) + '" data-f="status"' + (u.isMe ? ' disabled' : '') + '>' + opt(['ใช้งาน', 'ระงับ'], u.status) + '</select></td>' +
     '<td class="nowrap"><small>' + esc(u.created) + '</small></td>' +
     '<td class="nowrap"><small>' + esc(u.lastLogin || '–') + '</small></td>' +
@@ -1636,7 +1716,7 @@ function renderUsers() {
         ? '<small>อนุมัติแล้ว รอผู้ใช้ตั้งรหัสใหม่</small>'
         : u.isMe ? '<small>เปลี่ยนได้ที่เมนูชื่อมุมขวาบน</small>'
         : '<button class="btn ghost sm" data-reset="' + esc(u.id) + '">ออกรหัสชั่วคราว</button>') + '</td></tr>'
-  ).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:28px">ไม่พบผู้ใช้</td></tr>';
+  ).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">ไม่พบผู้ใช้</td></tr>';
 }
 $('uSearch').addEventListener('input', renderUsers);
 $('uBody').addEventListener('change', async e => {
@@ -1679,6 +1759,132 @@ async function onReqClick(e) {
 }
 $('uBody').addEventListener('click', e => (e.target.dataset && e.target.dataset.reset) ? onResetClick(e) : onReqClick(e));
 $('reqList').addEventListener('click', onReqClick);
+
+/* ===================== ขออนุมัติก่อนกรอกงาน (ฝั่งผู้ใช้) ===================== */
+const GATE_SEC = 8;    // ตอนรออนุมัติ เช็คผลทุกกี่วินาที
+let gateTimer = null;
+const IC = {
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  wait: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',
+  no: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+function stopGatePoll() { clearInterval(gateTimer); gateTimer = null; }
+function renderGate(s) {
+  const g = $('gate'), hm = t => String(t || '').slice(11, 16);
+  g.className = 'card gate' + (s.state === 'pending' ? ' wait' : s.state === 'rejected' ? ' no' : '');
+  if (s.state === 'loading') { g.innerHTML = '<div class="spin"></div><p>กำลังตรวจสอบสิทธิ์กรอกงาน…</p>'; return; }
+  if (s.state === 'pending') {
+    g.innerHTML = '<div class="gate-ic">' + IC.wait + '</div><h3>รอผู้ดูแลอนุมัติ</h3>' +
+      '<p>ส่งคำขอถึง <b>' + esc(s.to || 'ผู้ดูแลระบบ') + '</b> แล้ว เมื่ออนุมัติ หน้านี้จะเปิดแบบฟอร์มให้เอง ไม่ต้องกดรีเฟรช</p>' +
+      '<small>ส่งคำขอเมื่อ ' + esc(hm(s.at)) + ' น. · คำขอหมดอายุเมื่อสิ้นวัน</small>' +
+      '<button type="button" class="link" onclick="cancelEntry()">ยกเลิกคำขอ</button>';
+    return;
+  }
+  const rejected = s.state === 'rejected';
+  g.innerHTML = '<div class="gate-ic">' + (rejected ? IC.no : IC.pen) + '</div>' +
+    '<h3>' + (rejected ? 'ผู้ดูแลไม่อนุมัติคำขอ' : 'ขออนุมัติก่อนกรอกงาน') + '</h3>' +
+    '<p>' + (rejected ? 'คำขอล่าสุด' + (s.by ? 'ถูกปฏิเสธโดย ' + esc(s.by) : 'ถูกปฏิเสธ') + ' ถ้าต้องการกรอกงาน ส่งคำขอใหม่ได้'
+      : 'การกรอกงานแต่ละครั้งต้องได้รับอนุมัติก่อน คำขอจะส่งถึง <b>' + esc(s.to || 'ผู้ดูแลระบบ') + '</b> ได้รับอนุมัติแล้วบันทึกได้ 1 งาน') + '</p>' +
+    '<button type="button" class="btn-submit" id="gateBtn" onclick="requestEntry()">' + (rejected ? 'ขออนุมัติอีกครั้ง' : 'ขออนุมัติกรอกงาน') + '</button>';
+}
+function handleGate(s) {
+  if (s.state === 'approved' || s.state === 'admin' || s.state === 'free') {
+    stopGatePoll();
+    if (!S.entryOk) { S.entryOk = true; if (s.state === 'approved') toast('ได้รับอนุมัติแล้ว กรอกงานได้ 1 งาน'); }
+    go('form'); return;
+  }
+  renderGate(s);
+  if (s.state === 'pending') {
+    if (!gateTimer) gateTimer = setInterval(async () => {
+      if (document.hidden) return;
+      try { handleGate(await api('entryStatus')); } catch (e) {}
+    }, GATE_SEC * 1000);
+  } else stopGatePoll();
+}
+async function checkGate() {
+  renderGate({ state: 'loading' });
+  try { handleGate(await api('entryStatus')); }
+  catch (e) { if (!/SILENT/.test(errMsg(e))) { renderGate({ state: 'none' }); toast(errMsg(e), true); } }
+}
+async function requestEntry() {
+  const b = $('gateBtn'); if (b) { b.disabled = true; b.textContent = 'กำลังส่งคำขอ…'; }
+  try { handleGate(await api('entryRequest')); }
+  catch (e) { toast(errMsg(e), true); if (b) { b.disabled = false; b.textContent = 'ขออนุมัติกรอกงาน'; } }
+}
+async function cancelEntry() {
+  if (!(await ask('ยกเลิกคำขอ', 'ยกเลิกคำขอกรอกงานที่ส่งไว้?', 'ยกเลิกคำขอ', 'ไม่ใช่'))) return;
+  try { handleGate(await api('entryCancel')); } catch (e) { toast(errMsg(e), true); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && gateTimer && S.user) api('entryStatus').then(handleGate).catch(() => {});
+});
+
+/* ===================== อนุมัติคำขอกรอกงาน (ฝั่งผู้ดูแล) ===================== */
+const ENTRY_POLL_SEC = 15;   // ผู้ดูแลเช็คคำขอใหม่ทุกกี่วินาที (ขณะเปิดเว็บอยู่)
+let entTimer = null, entBusy = false;
+S.entries = [];
+function startEntryPoll() { stopEntryPoll(); pollEntries(); entTimer = setInterval(() => { if (!document.hidden) pollEntries(); }, ENTRY_POLL_SEC * 1000); }
+function stopEntryPoll() { clearInterval(entTimer); entTimer = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && entTimer) pollEntries(); });
+async function pollEntries() {
+  if (!isApprover() || entBusy) return;
+  entBusy = true;
+  try {
+    const r = await api('adminEntryList');
+    S.entries = r.items || []; $('entScope').textContent = r.scope || '';
+    S.entryCount = S.entries.length; updBadge();
+    renderEntries();
+    const fresh = S.entries.filter(e => !S.entSeen.has(e.id));
+    fresh.forEach(e => { S.entSeen.add(e.id); S.entQueue.push(e.id); });
+    if (fresh.length) { beep(); showEntryPopup(); }
+  } catch (e) {}
+  finally { entBusy = false; }
+}
+function renderEntries() {
+  $('entCount').textContent = S.entries.length ? 'รออนุมัติ ' + S.entries.length + ' รายการ' : '';
+  $('entList').innerHTML = S.entries.length ? S.entries.map(e =>
+    '<div class="req-item ent-item"><div class="who"><b>' + esc(e.name) + '</b> (' + esc(e.emp) + ')<br><small>' + (e.prov ? 'จังหวัด' + esc(e.prov) + ' · ' : '') + 'ขอกรอกงานเมื่อ ' + esc(String(e.at).slice(11, 16)) + ' น.</small></div>' +
+    '<button class="btn ghost sm" data-ent-no="' + esc(e.id) + '">ปฏิเสธ</button>' +
+    '<button class="btn primary sm" data-ent-ok="' + esc(e.id) + '">อนุมัติ</button></div>').join('')
+    : '<div style="color:var(--muted)">ยังไม่มีคำขอ คำขอใหม่จะเด้งขึ้นมาเองขณะเปิดหน้าเว็บนี้ไว้</div>';
+}
+$('entList').addEventListener('click', e => {
+  const d = e.target.dataset || {};
+  if (d.entOk) decideEntry(d.entOk, true);
+  if (d.entNo) decideEntry(d.entNo, false);
+});
+function showEntryPopup() {
+  if ($('entModal').classList.contains('show')) return;
+  while (S.entQueue.length && !S.entries.some(x => x.id === S.entQueue[0])) S.entQueue.shift();
+  const id = S.entQueue[0]; if (!id) return;
+  const e = S.entries.find(x => x.id === id);
+  $('entWho').textContent = e.name;
+  $('entMeta').textContent = 'รหัสพนักงาน ' + e.emp + (e.prov ? ' · จังหวัด' + e.prov : '') + ' · ขอเมื่อ ' + String(e.at).slice(11, 16) + ' น.';
+  $('entMore').textContent = S.entQueue.length > 1 ? 'ยังมีคำขออื่นรออีก ' + (S.entQueue.length - 1) + ' รายการ' : '';
+  const next = () => { closeModal('entModal'); S.entQueue.shift(); setTimeout(showEntryPopup, 200); };
+  $('entYes').onclick = async () => { await decideEntry(id, true); next(); };
+  $('entNo').onclick = async () => { await decideEntry(id, false); next(); };
+  $('entLater').onclick = () => { closeModal('entModal'); S.entQueue = []; };
+  openModal('entModal');
+}
+async function decideEntry(id, approve) {
+  const e = S.entries.find(x => x.id === id);
+  try {
+    await api('adminEntryDecide', id, approve);
+    toast((approve ? 'อนุมัติแล้ว: ' : 'ปฏิเสธแล้ว: ') + (e ? e.name : id));
+  } catch (err) { toast(errMsg(err), true); }
+  S.entries = S.entries.filter(x => x.id !== id);
+  S.entryCount = S.entries.length; updBadge(); renderEntries();
+}
+// เสียงแจ้งเตือนสั้น ๆ (เบราว์เซอร์จะเล่นได้หลังผู้ดูแลเคยคลิกหน้าเว็บแล้ว 1 ครั้ง)
+function beep() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const c = beep.ctx || (beep.ctx = new A()), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = 880; g.gain.setValueAtTime(0.15, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.5);
+    o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5);
+  } catch (e) {}
+}
 
 /* ===================== เริ่มทำงาน ===================== */
 (async () => {
