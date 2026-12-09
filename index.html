@@ -224,7 +224,7 @@
   body.is-approver .tile.approver-only{display:flex!important}
   .sys-only{display:none!important}
   body.is-admin .sys-only{display:block!important}
-  body.is-admin .user-only{display:none!important}
+  body.is-head .user-only{display:none!important}
   /* รออนุมัติก่อนกรอกงาน */
   .gate{max-width:560px;margin:24px auto;text-align:center;padding:34px 28px}
   .gate-ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--brand)}
@@ -790,7 +790,7 @@ const placeHtml = r => esc(r.zone) + ' / ' + esc(r.province) + '<br><small>' + e
   (r.feeder ? '<br>Feeder ' + esc(r.feeder) : '') + (r.place ? '<br>' + esc(r.place) : '') + '</small>';
 
 /* ===== ที่อยู่ของ Code.gs (URL ของเว็บแอปที่ลงท้ายด้วย /exec) ===== */
-  const API_URL = 'https://script.google.com/macros/s/AKfycbxDfKRcnhvwiwYzoDINuOAZExj5eMZCiex8vVLdE3L53Y6u3IHaPsbqXOrk2xsMMFrIEQ/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxDfKRcnhvwiwYzoDINuOAZExj5eMZCiex8vVLdE3L53Y6u3IHaPsbqXOrk2xsMMFrIEQ/exec';
 
 // ส่งคำขอไปให้ Code.gs แล้วรอผลตอบกลับ
 // ถ้าเปิดหน้าเว็บผ่าน Apps Script โดยตรง จะใช้ google.script.run แบบเดิม
@@ -883,7 +883,7 @@ function startApp(res) {
   document.body.classList.toggle('is-approver', isApprover());
   $('navAdminT').textContent = isAdmin() ? 'อนุมัติ / ผู้ใช้' : 'อนุมัติ';
   $('admTitle').textContent = isAdmin() ? 'อนุมัติและจัดการผู้ใช้' : 'อนุมัติคำขอกรอกงาน';
-  $('homeApproveDesc').textContent = isAdmin() ? 'อนุมัติผู้ที่ขอกรอกงาน และจัดการผู้ใช้' : 'อนุมัติคนในจังหวัดของคุณที่ขอกรอกงาน';
+  $('homeApproveDesc').textContent = isAdmin() ? 'อนุมัติคำขอกรอกงาน และจัดการผู้ใช้' : 'อนุมัติคำขอกรอกงานของคนในจังหวัด';
   $('meName').textContent = S.user.name;
   $('meRole').textContent = S.user.role + ' · ' + S.user.id;
   S.dash.loaded = false; S.selected.clear();
@@ -1124,8 +1124,8 @@ function go(view) {
   if (!S.user) view = 'auth';
   else if (view === 'auth') view = 'home';
   if (view === 'admin' && !isApprover()) view = 'home';
-  if (view === 'form' && isAdmin()) view = 'admin';            // ผู้ดูแลไม่มีหน้ากรอกงาน
-  if (view === 'form' && !S.entryOk && !isHead()) view = 'wait';   // ผู้ใช้ทั่วไปต้องได้รับอนุมัติก่อน (หัวหน้าไม่ต้อง)
+  if (view === 'form' && isHead()) view = 'admin';             // หัวหน้าไม่มีหน้ากรอกงาน
+  if (view === 'form' && !S.entryOk) view = 'wait';             // ผู้ใช้และผู้ดูแลต้องได้รับอนุมัติก่อน
   if (view !== 'wait') stopGatePoll();
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + view));
   document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('active', b.dataset.nav === (view === 'wait' ? 'form' : view)));
@@ -1774,21 +1774,22 @@ function renderGate(s) {
   g.className = 'card gate' + (s.state === 'pending' ? ' wait' : s.state === 'rejected' ? ' no' : '');
   if (s.state === 'loading') { g.innerHTML = '<div class="spin"></div><p>กำลังตรวจสอบสิทธิ์กรอกงาน…</p>'; return; }
   if (s.state === 'pending') {
-    g.innerHTML = '<div class="gate-ic">' + IC.wait + '</div><h3>รอผู้ดูแลอนุมัติ</h3>' +
-      '<p>ส่งคำขอถึง <b>' + esc(s.to || 'ผู้ดูแลระบบ') + '</b> แล้ว เมื่ออนุมัติ หน้านี้จะเปิดแบบฟอร์มให้เอง ไม่ต้องกดรีเฟรช</p>' +
+    g.innerHTML = '<div class="gate-ic">' + IC.wait + '</div><h3>รออนุมัติ</h3>' +
+      '<p>ส่งคำขอถึง <b>' + esc(s.to || 'หัวหน้าหรือผู้ดูแล') + '</b> แล้ว เมื่ออนุมัติ หน้านี้จะเปิดแบบฟอร์มให้เอง ไม่ต้องกดรีเฟรช</p>' +
       '<small>ส่งคำขอเมื่อ ' + esc(hm(s.at)) + ' น. · คำขอหมดอายุเมื่อสิ้นวัน</small>' +
       '<button type="button" class="link" onclick="cancelEntry()">ยกเลิกคำขอ</button>';
     return;
   }
   const rejected = s.state === 'rejected';
   g.innerHTML = '<div class="gate-ic">' + (rejected ? IC.no : IC.pen) + '</div>' +
-    '<h3>' + (rejected ? 'ผู้ดูแลไม่อนุมัติคำขอ' : 'ขออนุมัติก่อนกรอกงาน') + '</h3>' +
+    '<h3>' + (rejected ? 'คำขอไม่ได้รับอนุมัติ' : 'ขออนุมัติก่อนกรอกงาน') + '</h3>' +
     '<p>' + (rejected ? 'คำขอล่าสุด' + (s.by ? 'ถูกปฏิเสธโดย ' + esc(s.by) : 'ถูกปฏิเสธ') + ' ถ้าต้องการกรอกงาน ส่งคำขอใหม่ได้'
-      : 'การกรอกงานแต่ละครั้งต้องได้รับอนุมัติก่อน คำขอจะส่งถึง <b>' + esc(s.to || 'ผู้ดูแลระบบ') + '</b> ได้รับอนุมัติแล้วบันทึกได้ 1 งาน') + '</p>' +
+      : 'การกรอกงานแต่ละครั้งต้องได้รับอนุมัติก่อน คำขอจะส่งถึง <b>' + esc(s.to || 'หัวหน้าหรือผู้ดูแล') + '</b> ได้รับอนุมัติแล้วบันทึกได้ 1 งาน') + '</p>' +
     '<button type="button" class="btn-submit" id="gateBtn" onclick="requestEntry()">' + (rejected ? 'ขออนุมัติอีกครั้ง' : 'ขออนุมัติกรอกงาน') + '</button>';
 }
 function handleGate(s) {
-  if (s.state === 'approved' || s.state === 'admin' || s.state === 'free') {
+  if (s.state === 'head') { stopGatePoll(); go('admin'); return; }
+  if (s.state === 'approved') {
     stopGatePoll();
     if (!S.entryOk) { S.entryOk = true; if (s.state === 'approved') toast('ได้รับอนุมัติแล้ว กรอกงานได้ 1 งาน'); }
     go('form'); return;
