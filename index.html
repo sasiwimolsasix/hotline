@@ -223,6 +223,7 @@
   body.is-approver .approver-only{display:inline-block!important}
   body.is-approver .tile.approver-only{display:flex!important}
   .sys-only{display:none!important}
+  body.is-admin .sys-only{display:block!important}
   body.is-head .user-only{display:none!important}
   /* รออนุมัติก่อนกรอกงาน */
   .gate{max-width:560px;margin:24px auto;text-align:center;padding:34px 28px}
@@ -517,6 +518,7 @@
             <label for="unit">หน่วยฮอทไลน์ <span class="req">*</span></label>
             <input id="unit" list="unitList" placeholder="พิมพ์เพื่อค้นหา หรือกดเลือก">
             <datalist id="unitList"></datalist>
+            <div class="hint" id="unitHint"></div>
           </div>
           <div class="f">
             <label for="workDate">วันที่ปฏิบัติงาน <span class="req">*</span></label>
@@ -674,7 +676,7 @@
       </div>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>รหัสพนักงาน</th><th>ชื่อ - นามสกุล</th><th>จังหวัด</th><th>สิทธิ์</th><th>สถานะ</th><th>สมัครเมื่อ</th><th>เข้าใช้ล่าสุด</th><th>รหัสผ่าน</th></tr></thead>
+          <thead><tr><th>รหัสพนักงาน</th><th>ชื่อ - นามสกุล</th><th>หน่วยฮอทไลน์</th><th>สิทธิ์</th><th>สถานะ</th><th>สมัครเมื่อ</th><th>เข้าใช้ล่าสุด</th><th>รหัสผ่าน</th></tr></thead>
           <tbody id="uBody"></tbody>
         </table>
       </div>
@@ -882,7 +884,7 @@ function startApp(res) {
   document.body.classList.toggle('is-approver', isApprover());
   $('navAdminT').textContent = isAdmin() ? 'อนุมัติ / ผู้ใช้' : 'อนุมัติ';
   $('admTitle').textContent = isAdmin() ? 'อนุมัติและจัดการผู้ใช้' : 'อนุมัติคำขอกรอกงาน';
-  $('homeApproveDesc').textContent = isAdmin() ? 'อนุมัติคำขอกรอกงาน และจัดการผู้ใช้' : 'อนุมัติคำขอกรอกงานของคนในจังหวัด';
+  $('homeApproveDesc').textContent = isAdmin() ? 'อนุมัติคำขอกรอกงาน และจัดการผู้ใช้' : 'อนุมัติคำขอกรอกงานของคนในหน่วย';
   $('meName').textContent = S.user.name;
   $('meRole').textContent = S.user.role + ' · ' + S.user.id;
   S.dash.loaded = false; S.selected.clear();
@@ -1007,7 +1009,7 @@ $('fgForm').addEventListener('submit', async ev => {
     } else if (S.fg === 'check') {
       const r = await run('authCheckReset', id, code);
       if (r.state === 'approved') fgMode('setpw', '<b>✓ ผู้ดูแลอนุมัติแล้ว</b><br>' + esc(r.name) + ' ตั้งรหัสผ่านใหม่ได้เลย');
-      else if (r.state === 'pending') fgMode('check', 'ยังรออนุมัติ ลองตรวจสอบอีกครั้งภายหลัง', 'wait');
+      else if (r.state === 'pending') fgMode('check', 'ยังรอผู้ดูแลอนุมัติ ลองตรวจสอบอีกครั้งภายหลัง', 'wait');
       else { local.set(RESET_KEY, null); $('fgCode').value = ''; fgMode('request', 'คำขอหมดอายุแล้ว กรุณาส่งคำขอใหม่', 'wait'); }
     } else {
       const r = await run('authCompleteReset', id, code, $('fgPw').value);
@@ -1134,7 +1136,13 @@ function go(view) {
   if (view === 'admin') { if (isAdmin()) loadUsers(); pollEntries(); }
   if (view === 'wait') checkGate();
 }
-function fillMe() { $('empId').value = S.user.id; $('empName').value = S.user.name; S.empOk = true; }
+function fillMe() {
+  $('empId').value = S.user.id; $('empName').value = S.user.name; S.empOk = true;
+  // เติมหน่วยฮอทไลน์ให้อัตโนมัติตามรายชื่อพนักงาน (ยังเปลี่ยนเองได้ ถ้าไปช่วยหน่วยอื่น)
+  const u = S.myUnit, ok = !!u && !!S.master && S.master.units.indexOf(u) >= 0;
+  if (ok && !$('unit').value) { $('unit').value = u; $('unit').classList.remove('invalid'); }
+  $('unitHint').textContent = ok ? 'ใส่ให้อัตโนมัติตามหน่วยของคุณ เปลี่ยนได้ถ้าไปช่วยหน่วยอื่น' : '';
+}
 
 /* ===================== FORM ===================== */
 async function initForm() {
@@ -1678,7 +1686,7 @@ async function loadUsers() {
   try {
     busy(true, 'กำลังโหลดรายชื่อผู้ใช้…');
     S.users = await api('adminListUsers');
-    try { S.userProv = await api('adminUserProvinces'); } catch (e) { S.userProv = {}; }
+    try { S.userProv = await api('adminUserProvinces'); } catch (e) { S.userProv = { map: {}, units: [] }; }
     renderUsers();
   } catch (e) { toast('โหลดรายชื่อผู้ใช้ไม่สำเร็จ: ' + errMsg(e), true); }
   finally { busy(false); }
@@ -1704,7 +1712,12 @@ function renderUsers() {
     '<tr class="' + (u.status === 'ระงับ' ? 'off' : '') + (u.reqStatus === 'รออนุมัติ' ? ' req' : u.reqStatus ? ' req-ok' : '') + '">' +
     '<td class="nowrap"><b>' + esc(u.id) + '</b></td>' +
     '<td>' + esc(u.name) + (u.isMe ? '<span class="tag">คุณ</span>' : '') + (u.reqStatus ? '<span class="tag">' + (u.reqStatus === 'รออนุมัติ' ? 'ขอรีเซ็ตรหัสผ่าน' : 'อนุมัติรีเซ็ตแล้ว') + '</span>' : '') + (u.mustChange ? '<br><small>รอตั้งรหัสผ่านใหม่</small>' : '') + '</td>' +
-    '<td>' + (((S.userProv || {})[u.id]) ? esc(S.userProv[u.id]) : '<small style="color:var(--muted)">ไม่ระบุ</small>') + '</td>' +
+    '<td>' + (() => {
+      const P = S.userProv || { map: {}, units: [] }, cur = (P.map || {})[u.id] || '';
+      const list = (P.units || []).slice(); if (cur && list.indexOf(cur) < 0) list.unshift(cur);
+      return '<select class="u-sel" data-id="' + esc(u.id) + '" data-f="unit"><option value=""' + (cur ? '' : ' selected') + '>— ไม่ระบุ —</option>' +
+        list.map(v => '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select>';
+    })() + '</td>' +
     '<td><select class="u-sel" data-id="' + esc(u.id) + '" data-f="role"' + (u.isMe ? ' disabled' : '') + '>' + opt(['ผู้ใช้ทั่วไป', 'หัวหน้า', 'ผู้ดูแล'], u.role) + '</select></td>' +
     '<td><select class="u-sel" data-id="' + esc(u.id) + '" data-f="status"' + (u.isMe ? ' disabled' : '') + '>' + opt(['ใช้งาน', 'ระงับ'], u.status) + '</select></td>' +
     '<td class="nowrap"><small>' + esc(u.created) + '</small></td>' +
@@ -1721,8 +1734,18 @@ $('uSearch').addEventListener('input', renderUsers);
 $('uBody').addEventListener('change', async e => {
   const s = e.target; if (!s.dataset.f) return;
   const u = S.users.find(x => x.id === s.dataset.id), before = u[s.dataset.f];
+  if (s.dataset.f === 'unit') {   // ย้ายหน่วย: เขียนลงรายชื่อพนักงาน
+    const old = (S.userProv.map || {})[u.id] || '';
+    try {
+      await api('adminSetUnit', u.id, s.value);
+      S.userProv.map[u.id] = s.value; renderUsers();
+      toast('ย้าย ' + u.name + ' ไป' + (s.value ? 'หน่วย ' + s.value : 'ไม่ระบุหน่วย') + ' แล้ว');
+    } catch (err) { s.value = old; toast(errMsg(err), true); }
+    return;
+  }
   try {
-    await api('adminUpdateUser', u.id, s.dataset.f, s.value);
+    if (s.dataset.f === 'role') await api('adminSetRole', u.id, s.value);   // สิทธิ์เก็บในรายชื่อพนักงานด้วย
+    else await api('adminUpdateUser', u.id, s.dataset.f, s.value);
     u[s.dataset.f] = s.value; renderUsers();
     toast('บันทึกแล้ว: ' + u.name + ' เป็น "' + s.value + '"');
   } catch (err) { s.value = before; toast(errMsg(err), true); }
@@ -1787,6 +1810,7 @@ function renderGate(s) {
     '<button type="button" class="btn-submit" id="gateBtn" onclick="requestEntry()">' + (rejected ? 'ขออนุมัติอีกครั้ง' : 'ขออนุมัติกรอกงาน') + '</button>';
 }
 function handleGate(s) {
+  if (s && 'unit' in s) S.myUnit = s.unit;
   if (s.state === 'head') { stopGatePoll(); go('admin'); return; }
   if (s.state === 'approved') {
     stopGatePoll();
@@ -1843,7 +1867,7 @@ async function pollEntries() {
 function renderEntries() {
   $('entCount').textContent = S.entries.length ? 'รออนุมัติ ' + S.entries.length + ' รายการ' : '';
   $('entList').innerHTML = S.entries.length ? S.entries.map(e =>
-    '<div class="req-item ent-item"><div class="who"><b>' + esc(e.name) + '</b> (' + esc(e.emp) + ')<br><small>' + (e.prov ? 'จังหวัด' + esc(e.prov) + ' · ' : '') + 'ขอกรอกงานเมื่อ ' + esc(String(e.at).slice(11, 16)) + ' น.</small></div>' +
+    '<div class="req-item ent-item"><div class="who"><b>' + esc(e.name) + '</b> (' + esc(e.emp) + ')<br><small>' + (e.prov ? 'หน่วย ' + esc(e.prov) + ' · ' : '') + 'ขอกรอกงานเมื่อ ' + esc(String(e.at).slice(11, 16)) + ' น.</small></div>' +
     '<button class="btn ghost sm" data-ent-no="' + esc(e.id) + '">ปฏิเสธ</button>' +
     '<button class="btn primary sm" data-ent-ok="' + esc(e.id) + '">อนุมัติ</button></div>').join('')
     : '<div style="color:var(--muted)">ยังไม่มีคำขอ คำขอใหม่จะเด้งขึ้นมาเองขณะเปิดหน้าเว็บนี้ไว้</div>';
@@ -1859,7 +1883,7 @@ function showEntryPopup() {
   const id = S.entQueue[0]; if (!id) return;
   const e = S.entries.find(x => x.id === id);
   $('entWho').textContent = e.name;
-  $('entMeta').textContent = 'รหัสพนักงาน ' + e.emp + (e.prov ? ' · จังหวัด' + e.prov : '') + ' · ขอเมื่อ ' + String(e.at).slice(11, 16) + ' น.';
+  $('entMeta').textContent = 'รหัสพนักงาน ' + e.emp + (e.prov ? ' · หน่วย ' + e.prov : '') + ' · ขอเมื่อ ' + String(e.at).slice(11, 16) + ' น.';
   $('entMore').textContent = S.entQueue.length > 1 ? 'ยังมีคำขออื่นรออีก ' + (S.entQueue.length - 1) + ' รายการ' : '';
   const next = () => { closeModal('entModal'); S.entQueue.shift(); setTimeout(showEntryPopup, 200); };
   $('entYes').onclick = async () => { await decideEntry(id, true); next(); };
