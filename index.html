@@ -235,7 +235,7 @@
   .gate .link{align-self:center;margin:14px auto 0;display:block}
   .gate.wait .gate-ic{background:#FFF8E1;color:#8A6100}
   .gate.wait .gate-ic svg{animation:sp 2.4s linear infinite}
-  .gate.no .gate-ic{background:var(--err-bg);color:var(--err)}
+  .gate.rej .gate-ic{background:var(--err-bg);color:var(--err)}
   .gate small{display:block;color:var(--muted);margin-top:-8px;margin-bottom:16px}
   .ent-item{border-color:var(--accent)}
   .ent-pop .who-big{font-family:var(--font-head);font-size:22px;font-weight:700;color:var(--brand);margin:4px 0 2px}
@@ -441,7 +441,7 @@
           <div class="f"><label for="rgPw">ตั้งรหัสผ่าน</label>
             <div class="pw"><input id="rgPw" type="password" autocomplete="new-password"><button type="button" class="pw-eye" data-for="rgPw">แสดง</button></div>
             <div class="hint">อย่างน้อย 6 ตัวอักษร</div></div>
-          <div class="f"><label for="rgPw2">พิมพ์รหัสผ่านอีกครั้ง</label><input id="rgPw2" type="password" autocomplete="new-password"></div>
+          <div class="f"><label for="rgPw2">พิมพ์รหัสผ่านอีกครั้ง</label><input id="rgPw2" type="password" autocomplete="new-password"><div class="hint" id="rgPw2Hint"></div></div>
           <div class="auth-err" id="rgErr" role="alert"></div>
           <button class="btn-submit" type="submit" id="rgBtn">สมัครสมาชิก</button>
         </form>
@@ -456,7 +456,7 @@
             <div class="f"><label for="fgPw">รหัสผ่านใหม่</label>
               <div class="pw"><input id="fgPw" type="password" autocomplete="new-password"><button type="button" class="pw-eye" data-for="fgPw">แสดง</button></div>
               <div class="hint">อย่างน้อย 6 ตัวอักษร</div></div>
-            <div class="f"><label for="fgPw2">พิมพ์รหัสผ่านใหม่อีกครั้ง</label><input id="fgPw2" type="password" autocomplete="new-password"></div>
+            <div class="f"><label for="fgPw2">พิมพ์รหัสผ่านใหม่อีกครั้ง</label><input id="fgPw2" type="password" autocomplete="new-password"><div class="hint" id="fgPw2Hint"></div></div>
           </div>
           <div class="auth-err" id="fgErr" role="alert"></div>
           <button class="btn-submit" type="submit" id="fgBtn">ส่งคำขอถึงผู้ดูแล</button>
@@ -740,7 +740,7 @@
     <form id="pwForm" class="auth-form" novalidate>
       <div class="f"><label for="pwOld" id="pwOldLabel">รหัสผ่านเดิม</label><input id="pwOld" type="password" autocomplete="current-password"></div>
       <div class="f"><label for="pwNew">รหัสผ่านใหม่</label><input id="pwNew" type="password" autocomplete="new-password"><div class="hint">อย่างน้อย 6 ตัวอักษร</div></div>
-      <div class="f"><label for="pwNew2">พิมพ์รหัสผ่านใหม่อีกครั้ง</label><input id="pwNew2" type="password" autocomplete="new-password"></div>
+      <div class="f"><label for="pwNew2">พิมพ์รหัสผ่านใหม่อีกครั้ง</label><input id="pwNew2" type="password" autocomplete="new-password"><div class="hint" id="pwNew2Hint"></div></div>
       <div class="auth-err" id="pwErr" role="alert"></div>
       <button class="btn-submit" type="submit" id="pwBtn">บันทึกรหัสผ่านใหม่</button>
     </form>
@@ -1793,7 +1793,7 @@ const IC = {
 function stopGatePoll() { clearInterval(gateTimer); gateTimer = null; }
 function renderGate(s) {
   const g = $('gate'), hm = t => String(t || '').slice(11, 16);
-  g.className = 'card gate' + (s.state === 'pending' ? ' wait' : s.state === 'rejected' ? ' no' : '');
+  g.className = 'card gate' + (s.state === 'pending' ? ' wait' : s.state === 'rejected' ? ' rej' : '');
   if (s.state === 'loading') { g.innerHTML = '<div class="spin"></div><p>กำลังตรวจสอบสิทธิ์กรอกงาน…</p>'; return; }
   if (s.state === 'pending') {
     g.innerHTML = '<div class="gate-ic">' + IC.wait + '</div><h3>รออนุมัติ</h3>' +
@@ -1909,6 +1909,22 @@ function beep() {
     o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5);
   } catch (e) {}
 }
+
+/* ===================== เช็ครหัสผ่าน 2 ช่องให้ตรงกันระหว่างพิมพ์ ===================== */
+function bindPwMatch(a, b, hintId) {
+  const check = () => {
+    const p1 = $(a).value, p2 = $(b).value, h = $(hintId);
+    if (!p2) { h.className = 'hint'; h.textContent = ''; $(b).classList.remove('invalid'); return; }
+    const same = p1 === p2;
+    h.className = 'hint ' + (same ? 'ok' : 'err');
+    h.textContent = same ? '✓ รหัสผ่านตรงกัน' : 'รหัสผ่านไม่ตรงกับช่องด้านบน';
+    $(b).classList.toggle('invalid', !same);
+  };
+  $(a).addEventListener('input', check); $(b).addEventListener('input', check);
+}
+bindPwMatch('rgPw', 'rgPw2', 'rgPw2Hint');
+bindPwMatch('fgPw', 'fgPw2', 'fgPw2Hint');
+bindPwMatch('pwNew', 'pwNew2', 'pwNew2Hint');
 
 /* ===================== เริ่มทำงาน ===================== */
 (async () => {
