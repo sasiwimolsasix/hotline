@@ -904,7 +904,7 @@ function updBadge() {
 }
 async function refreshReqBadge() {
   if (!isAdmin()) return setReqBadge(0);
-  try { S.users = await api('adminListUsers'); setReqBadge(S.users.filter(u => u.reqStatus === 'รออนุมัติ').length); } catch (e) {}
+  try { S.users = await api('adminUsersMine'); setReqBadge(S.users.filter(u => u.reqStatus === 'รออนุมัติ').length); } catch (e) {}
 }
 function endSession(msg) {
   stopEntryPoll(); stopGatePoll(); S.entryOk = false; S.entryCount = 0; updBadge();
@@ -1685,7 +1685,7 @@ async function exportPdf(ids, text) {
 async function loadUsers() {
   try {
     busy(true, 'กำลังโหลดรายชื่อผู้ใช้…');
-    S.users = await api('adminListUsers');
+    S.users = await api('adminUsersMine');
     try { S.userProv = await api('adminUserProvinces'); } catch (e) { S.userProv = { map: {}, units: [] }; }
     renderUsers();
   } catch (e) { toast('โหลดรายชื่อผู้ใช้ไม่สำเร็จ: ' + errMsg(e), true); }
@@ -1695,7 +1695,7 @@ function renderUsers() {
   const q = $('uSearch').value.trim().toLowerCase();
   const list = S.users.filter(u => !q || (u.id + ' ' + u.name).toLowerCase().indexOf(q) >= 0);
   const opt = (vals, cur) => vals.map(v => '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
-  $('uInfo').textContent = 'ผู้ใช้ ' + S.users.length + ' คน, หัวหน้า ' + S.users.filter(u => u.role === ROLE_HEAD).length + ' คน, ผู้ดูแล ' + S.users.filter(u => u.role === ROLE_ADMIN).length + ' คน';
+  $('uInfo').textContent = 'ผู้ใช้ในหน่วยของคุณ ' + S.users.length + ' คน, หัวหน้า ' + S.users.filter(u => u.role === ROLE_HEAD).length + ' คน, ผู้ดูแล ' + S.users.filter(u => u.role === ROLE_ADMIN).length + ' คน';
   const reqs = S.users.filter(u => u.reqStatus);
   const pending = reqs.filter(u => u.reqStatus === 'รออนุมัติ').length;
   setReqBadge(pending);
@@ -1745,7 +1745,7 @@ $('uBody').addEventListener('change', async e => {
   }
   try {
     if (s.dataset.f === 'role') await api('adminSetRole', u.id, s.value);   // สิทธิ์เก็บในรายชื่อพนักงานด้วย
-    else await api('adminUpdateUser', u.id, s.dataset.f, s.value);
+    else await api('adminUpdateUserMine', u.id, s.dataset.f, s.value);
     u[s.dataset.f] = s.value; renderUsers();
     toast('บันทึกแล้ว: ' + u.name + ' เป็น "' + s.value + '"');
   } catch (err) { s.value = before; toast(errMsg(err), true); }
@@ -1760,7 +1760,7 @@ async function onResetClick(e) {
   if (!ok) return;
   try {
     busy(true, 'กำลังรีเซ็ต…');
-    const r = await api('adminResetPassword', id);
+    const r = await api('adminResetPasswordMine', id);
     busy(false);
     u.mustChange = true; u.reqStatus = ''; renderUsers();
     await ask('รหัสผ่านชั่วคราวของ ' + r.name,
@@ -1773,7 +1773,7 @@ async function onReqClick(e) {
   if (!approve && !(await ask(u.reqStatus === 'รออนุมัติ' ? 'ไม่อนุมัติคำขอ' : 'ยกเลิกการอนุมัติ',
       'คำขอรีเซ็ตรหัสผ่านของ <b>' + esc(u.name) + '</b> จะถูกยกเลิก เจ้าของบัญชีต้องส่งคำขอใหม่ถ้ายังต้องการ', 'ยืนยัน'))) return;
   try {
-    await api('adminApproveReset', id, approve);
+    await api('adminApproveResetMine', id, approve);
     if (approve) { u.reqStatus = 'อนุมัติแล้ว'; u.approvedAt = 'เมื่อสักครู่'; } else u.reqStatus = '';
     renderUsers();
     toast(approve ? 'อนุมัติแล้ว ' + u.name + ' ตั้งรหัสใหม่เองได้ภายใน 24 ชั่วโมง' : 'ยกเลิกคำขอแล้ว');
