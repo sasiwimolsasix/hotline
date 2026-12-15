@@ -67,7 +67,7 @@
   .f input[readonly]{background:var(--auto-bg);border-style:dashed;pointer-events:none;user-select:none;-webkit-user-select:none;caret-color:transparent}
   .f select:disabled{background:var(--auto-bg);color:var(--muted);cursor:not-allowed}
   .f .hint{font-size:13px;color:var(--muted);min-height:18px;line-height:1.4}
-  .f .hint.ok{color:var(--ok)} .f .hint.err{color:var(--err)}
+  .f .hint.ok{color:var(--ok)} .f .hint.err{color:var(--err)} .f .hint.warn{color:#8A5A00}
   .invalid{border-color:var(--err)!important;background:var(--err-bg)!important}
   .auto input{font-family:var(--font-head);font-weight:700;font-size:20px;text-align:center;color:var(--brand)!important}
   .time{display:flex;align-items:center;gap:4px}
@@ -463,7 +463,7 @@
 
         <form id="loginForm" class="auth-form" novalidate>
           <div class="reset-banner" id="resetBanner" hidden>คุณส่งคำขอรีเซ็ตรหัสผ่านไว้ <button type="button" class="link" id="resetBannerBtn">ตรวจสอบสถานะ</button></div>
-          <div class="f"><label for="liId">รหัสพนักงาน</label><input id="liId" inputmode="numeric" autocomplete="username" placeholder="เช่น 123456"></div>
+          <div class="f"><label for="liId">รหัสพนักงาน</label><input id="liId" inputmode="numeric" autocomplete="username" placeholder="เช่น 123456"><div class="hint" id="liHint" aria-live="polite"></div></div>
           <div class="f"><div class="lbl-row"><label for="liPw">รหัสผ่าน</label><button type="button" class="link" id="toForgot">ลืมรหัสผ่าน?</button></div>
             <div class="pw"><input id="liPw" type="password" autocomplete="current-password"><button type="button" class="pw-eye" data-for="liPw">แสดง</button></div></div>
           <label class="chk"><input type="checkbox" id="liRemember"><span>จดจำการเข้าสู่ระบบในเครื่องนี้<small>ครั้งหน้าเข้าได้เลยโดยไม่ต้องใส่รหัสผ่าน ไม่ควรเลือกถ้าใช้เครื่องร่วมกับคนอื่น</small></span></label>
@@ -1140,6 +1140,31 @@ $('loginForm').addEventListener('submit', async ev => {
   }
   catch (e) { $('liErr').textContent = errMsg(e); brkFail(); }
   finally { btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ'; }
+});
+
+// หน้าเข้าสู่ระบบ: พิมพ์รหัสแล้วบอกว่าสมัครสมาชิกแล้วหรือยัง
+let liTimer, liSeq = 0;
+$('liId').addEventListener('input', () => {
+  const v = $('liId').value.trim(), h = $('liHint');
+  h.className = 'hint'; h.textContent = '';
+  clearTimeout(liTimer);
+  if (!v) return;
+  liTimer = setTimeout(async () => {
+    const seq = ++liSeq;
+    h.textContent = 'กำลังตรวจสอบ…';
+    try {
+      const r = await run('authCheckId', v);
+      if (seq !== liSeq) return;
+      if (!r.found) { h.className = 'hint err'; h.textContent = 'ไม่พบรหัสนี้ในรายชื่อพนักงาน ตรวจสอบรหัสอีกครั้ง'; }
+      else if (r.waiting) { h.className = 'hint warn'; h.textContent = '⏳ ' + r.name + ' · สมัครแล้ว กำลังรอผู้ดูแลอนุมัติ'; }
+      else if (r.registered) { h.className = 'hint ok'; h.textContent = '✓ ' + r.name + ' · สมัครสมาชิกแล้ว ใส่รหัสผ่านได้เลย'; }
+      else {
+        h.className = 'hint err';
+        h.innerHTML = esc(r.name) + ' · <b>ยังไม่ได้สมัครสมาชิก</b> <button type="button" class="link" id="liToReg">สมัครเลย</button>';
+        $('liToReg').onclick = () => { showAuth('register'); $('rgId').value = v; $('rgId').dispatchEvent(new Event('input')); };
+      }
+    } catch (e) { if (seq === liSeq) { h.className = 'hint err'; h.textContent = errMsg(e); } }
+  }, 600);
 });
 
 let rgTimer, rgSeq = 0, rgOk = false;
